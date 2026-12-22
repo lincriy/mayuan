@@ -3,28 +3,19 @@
 
   var SUBJECTS = [
     {
-      id: 'mayuan', name: '马原', title: '马原刷题', kicker: '马克思主义基本原理', desc: '导论 · 第一至七章',
+      id: 'mayuan', name: '马原', title: '马原刷题', kicker: '马克思主义基本原理', desc: '期中作业 · 期末作业',
       groups: [
         {
-          name: '教材题库', kind: 'chap',
+          name: '期中作业', kind: 'chap',
           chapters: [
-            { id: 'dl', name: '导论', sub: '马克思主义是关于无产阶级和人类解放的科学' },
-            { id: 'c1', name: '第一章', sub: '世界的物质性及发展规律' },
-            { id: 'c2', name: '第二章', sub: '实践与认识及其发展规律' },
-            { id: 'c3', name: '第三章', sub: '人类社会及其发展规律' }
+            { id: 'hw_dl', name: '导论' },
+            { id: 'hw_c1', name: '第一章' },
+            { id: 'hw_c2', name: '第二章' },
+            { id: 'hw_c3', name: '第三章' }
           ]
         },
         {
-          name: '作业原题', kind: 'hw',
-          chapters: [
-            { id: 'hw_dl', name: '导论-2' },
-            { id: 'hw_c1', name: '第一章-2' },
-            { id: 'hw_c2', name: '第二章-2' },
-            { id: 'hw_c3', name: '第三章-2' }
-          ]
-        },
-        {
-          name: '第四章至第七章 · 超星作业', kind: 'chap',
+          name: '期末作业', kind: 'chap',
           chapters: [
             { id: 'c4', name: '第四章' },
             { id: 'c5', name: '第五章' },
@@ -108,8 +99,7 @@
   var all = [];
   var MAP = new Map();
   function refresh() {
-    all = (window.QB || [])
-      .concat(window.QB_ZUOYE || [])
+    all = (window.QB_ZUOYE || [])
       .concat(window.QB_MAYUAN47 || [])
       .concat(window.QB_DB || [])
       .concat(custom);

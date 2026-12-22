@@ -1,7 +1,7 @@
 {
   "name": "刷题 · 马原 / 数据库",
   "short_name": "刷题",
-  "description": "马克思主义基本原理（导论至第七章）与数据库原理及应用（第一至八章）离线刷题复习",
+  "description": "马原期中 / 期末作业与数据库原理及应用（第一至八章）离线刷题复习",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
