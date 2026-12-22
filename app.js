@@ -112,7 +112,7 @@
   var main = $('#main');
   var bar = $('#bar');
   var backBtn = $('#backBtn');
-  var ui = { view: 'home' };
+  var ui = { view: 'home', stem: false };
   var session = null;
   var last = null;
 
@@ -150,12 +150,27 @@
       return q.t === 'j' ? q.o[i] : (LETTER[i] ? LETTER[i] + '. ' : '') + q.o[i];
     }).join('；');
   }
+  function optionListHtml(q) {
+    if (!q.oa || !q.oa.length) return '';
+    var items = q.o.map(function (opt, i) {
+      var ok = q.a.indexOf(i) >= 0;
+      var why = q.oa[i] || (ok ? '正确选项。' : '错误选项。');
+      return '<li class="' + (ok ? 'ok' : 'bad') + '">' +
+        '<span class="mark">' + (ok ? '✓' : '✗') + '</span>' +
+        '<div><b>' + LETTER[i] + '. ' + esc(opt) + '</b><span class="why">' + esc(why) + '</span></div></li>';
+    }).join('');
+    return '<div class="ex-block"><div class="ex-h">逐项解析</div><ul class="oa-list">' + items + '</ul></div>';
+  }
   function detailHtml(q) {
     var parts = [];
-    parts.push(q.e ? esc(q.e) : '暂无解析');
-    if (q.src) parts.push('来源：' + esc(q.src));
-    if (q.kp) parts.push('知识点：' + esc(q.kp));
-    return parts.join('<br>');
+    if (q.qe) parts.push('<div class="ex-block"><div class="ex-h">题目在问什么</div><div class="ex-text">' + esc(q.qe) + '</div></div>');
+    parts.push(optionListHtml(q));
+    parts.push('<div class="ex-block"><div class="ex-h">答案解析</div><div class="ex-text">' + esc(q.e || '暂无解析') + '</div></div>');
+    if (q.src || q.kp) {
+      parts.push('<div class="ex-meta">' + (q.kp ? '知识点：' + esc(q.kp) : '') +
+        (q.kp && q.src ? '<br>' : '') + (q.src ? '来源：' + esc(q.src) : '') + '</div>');
+    }
+    return parts.join('');
   }
 
   function toast(msg) {
@@ -338,6 +353,7 @@
 
     if (!list.length) { toast(ch === 'wrong' ? '错题本是空的' : ch === 'fav' ? '收藏夹是空的' : '没有题目'); return; }
     if (ch === 'all') list = shuffle(list);
+    ui.stem = false;
     session = {
       ch: ch, subject: activeSubject, idx: 0, answers: {}, picks: {}, start: Date.now(),
       list: list.map(function (q) { return { qid: q.id, order: orderFor(q) }; })
@@ -374,8 +390,10 @@
         else cls = 'dim';
       } else if (sel.indexOf(orig) >= 0) cls = 'sel';
       var k = q.t === 'j' ? (i === 0 ? '√' : '×') : LETTER[i];
+      var optWhy = locked && q.oa && q.oa[orig]
+        ? '<span class="opt-a">' + esc(q.oa[orig]) + '</span>' : '';
       return '<button class="opt ' + cls + '" data-act="opt" data-i="' + i + '"' + (locked ? ' disabled' : '') + '>' +
-        '<span class="k">' + k + '</span><span class="t">' + esc(q.o[orig]) + '</span></button>';
+        '<span class="k">' + k + '</span><span class="t">' + esc(q.o[orig]) + '</span>' + optWhy + '</button>';
     }).join('');
 
     var ansText = q.a.map(function (orig) {
@@ -398,11 +416,20 @@
         '<button class="btn ghost" data-act="skip">跳过</button></div>';
     }
 
+    var stemHelp = '';
+    if (!locked && q.qe) {
+      stemHelp = '<div class="stem-help">' +
+        '<button class="stem-toggle" data-act="stem">' + (ui.stem ? '收起题意解读' : '看不懂题干？先看题意解读') + '</button>' +
+        (ui.stem ? '<div class="stem-box"><span class="lbl">题目在问什么</span>' + esc(q.qe) + '</div>' : '') +
+        '</div>';
+    }
+
     var fb = locked
       ? '<div class="fb ' + (ans.ok ? 'ok' : 'bad') + '">' +
           '<div class="fb-title">' + (ans.ok ? '✓ 回答正确' : '✕ 回答错误') + '</div>' +
           (ans.ok ? '' : '<div class="fb-line">正确答案：<b>' + esc(ansText) + '</b></div>') +
-          (q.e ? '<div class="fb-exp">' + esc(q.e) + '</div>' : '') +
+          (q.qe ? '<div class="fb-qe"><span class="lbl">题目在问什么</span>' + esc(q.qe) + '</div>' : '') +
+          (q.e ? '<div class="fb-exp"><span class="lbl">答案解析</span>' + esc(q.e) + '</div>' : '') +
           (q.src ? '<div class="fb-src">来源：' + esc(q.src) + '</div>' : '') +
           (q.kp ? '<div class="fb-kp">知识点：' + esc(q.kp) + '</div>' : '') +
         '</div>'
@@ -417,6 +444,7 @@
       '</div>' +
       '<div class="progress"><i style="width:' + pct + '%"></i></div>' +
       '<div class="qtext">' + esc(q.q) + '</div>' +
+      stemHelp +
       '<div class="opts">' + opts + '</div>' +
       fb + foot +
       '</section>';
@@ -479,12 +507,14 @@
     if (!session) return;
     if (session.idx >= session.list.length - 1) { finish(); return; }
     session.idx++;
+    ui.stem = false;
     render();
     window.scrollTo(0, 0);
   }
   function prevQ() {
     if (!session || session.idx === 0) return;
     session.idx--;
+    ui.stem = false;
     render();
     window.scrollTo(0, 0);
   }
@@ -492,6 +522,7 @@
     if (!session) return;
     if (session.idx >= session.list.length - 1) { finish(); return; }
     session.idx++;
+    ui.stem = false;
     render();
     window.scrollTo(0, 0);
   }
@@ -557,7 +588,7 @@
         '<span class="muted" style="margin-left:auto;font-size:11px">错 ' + (st.w || 0) + ' 次 / 对 ' + (st.r || 0) + ' 次</span></div>' +
         '<div class="wq-q">' + esc(q.q) + '</div>' +
         '<div class="wq-a">正确答案：<b>' + esc(staticAns(q)) + '</b>　最近作答：' + esc(yours) + '</div>' +
-        '<details><summary>查看解析</summary><p>' + detailHtml(q) + '</p></details>' +
+        '<details class="wq-det"><summary>查看题意与逐项解析</summary><div class="wq-detail">' + detailHtml(q) + '</div></details>' +
         '<div class="ops"><button class="link" data-act="unwrong" data-id="' + q.id + '">移出错题本</button></div>' +
         '</article>';
     }).join('');
@@ -581,7 +612,7 @@
         '<div class="wq-top"><span class="tag">' + esc(chapterName(q.ch)) + '</span><span class="tag ghost">' + TYPE[q.t] + '</span></div>' +
         '<div class="wq-q">' + esc(q.q) + '</div>' +
         '<div class="wq-a">正确答案：<b>' + esc(staticAns(q)) + '</b></div>' +
-        '<details><summary>查看解析</summary><p>' + detailHtml(q) + '</p></details>' +
+        '<details class="wq-det"><summary>查看题意与逐项解析</summary><div class="wq-detail">' + detailHtml(q) + '</div></details>' +
         '<div class="ops"><button class="link" data-act="unfav" data-id="' + q.id + '">取消收藏</button></div>' +
         '</article>';
     }).join('');
@@ -700,6 +731,7 @@
     if (act === 'goto') { go(el.getAttribute('data-view')); return; }
     if (act === 'home') { go('home'); return; }
     if (act === 'back') { go('home'); return; }
+    if (act === 'stem') { ui.stem = !ui.stem; render(true); return; }
     if (act === 'opt') { choose(parseInt(el.getAttribute('data-i'), 10)); return; }
     if (act === 'submit') {
       var c = cur();
