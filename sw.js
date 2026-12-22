@@ -1,8 +1,8 @@
-/* 马原刷题 · 离线缓存：服务开着时走网络拿最新，服务停了用缓存打开 */
-const CACHE = 'mayuan-v4';
+/* 刷题 · 离线缓存：服务开着时走网络拿最新，服务停了用缓存打开 */
+const CACHE = 'mayuan-v5';
 const ASSETS = [
   './', './index.html', './styles.css', './app.js',
-  './data/daolun.js', './data/ch1.js', './data/ch2.js', './data/ch3.js', './data/zuoye.js',
+  './data/daolun.js', './data/ch1.js', './data/ch2.js', './data/ch3.js', './data/zuoye.js', './data/mayuan47.js', './data/db.js',
   './manifest.json', './icon.svg', './icon-192.png', './icon-512.png'
 ];
 

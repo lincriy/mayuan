@@ -3,15 +3,16 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>马原刷题 · 导论与前三章</title>
+<title>刷题 · 马原 / 数据库</title>
 <meta name="theme-color" content="#2563eb">
+<meta name="description" content="马克思主义基本原理与数据库原理及应用 离线刷题">
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icon-192.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="apple-mobile-web-app-title" content="马原刷题">
-<link rel="stylesheet" href="styles.css?v=4">
+<link rel="stylesheet" href="styles.css?v=5">
 </head>
 <body>
 <div class="app">
@@ -19,19 +20,21 @@
     <button class="icon-btn" id="backBtn" data-act="back" aria-label="返回" hidden>←</button>
     <div class="bar-main">
       <div class="bar-title" id="barTitle">马原刷题</div>
-      <div class="bar-sub" id="barSub">导论 · 第一至三章</div>
+      <div class="bar-sub" id="barSub">导论 · 第一至七章</div>
     </div>
   </header>
   <main id="main" class="main"></main>
 </div>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
-<script src="data/daolun.js?v=4"></script>
-<script src="data/ch1.js?v=4"></script>
-<script src="data/ch2.js?v=4"></script>
-<script src="data/ch3.js?v=4"></script>
-<script src="data/zuoye.js?v=4"></script>
-<script src="app.js?v=4"></script>
+<script src="data/daolun.js?v=5"></script>
+<script src="data/ch1.js?v=5"></script>
+<script src="data/ch2.js?v=5"></script>
+<script src="data/ch3.js?v=5"></script>
+<script src="data/zuoye.js?v=5"></script>
+<script src="data/mayuan47.js?v=5"></script>
+<script src="data/db.js?v=5"></script>
+<script src="app.js?v=5"></script>
 <script>
   if ('serviceWorker' in navigator) {
     var hadController = !!navigator.serviceWorker.controller;

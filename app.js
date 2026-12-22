@@ -1,19 +1,74 @@
 (function () {
   'use strict';
 
-  var CH = [
-    { id: 'dl', name: '导论', sub: '马克思主义是关于无产阶级和人类解放的科学' },
-    { id: 'c1', name: '第一章', sub: '世界的物质性及发展规律' },
-    { id: 'c2', name: '第二章', sub: '实践与认识及其发展规律' },
-    { id: 'c3', name: '第三章', sub: '人类社会及其发展规律' }
+  var SUBJECTS = [
+    {
+      id: 'mayuan', name: '马原', title: '马原刷题', kicker: '马克思主义基本原理', desc: '导论 · 第一至七章',
+      groups: [
+        {
+          name: '教材题库', kind: 'chap',
+          chapters: [
+            { id: 'dl', name: '导论', sub: '马克思主义是关于无产阶级和人类解放的科学' },
+            { id: 'c1', name: '第一章', sub: '世界的物质性及发展规律' },
+            { id: 'c2', name: '第二章', sub: '实践与认识及其发展规律' },
+            { id: 'c3', name: '第三章', sub: '人类社会及其发展规律' }
+          ]
+        },
+        {
+          name: '作业原题', kind: 'hw',
+          chapters: [
+            { id: 'hw_dl', name: '导论-2' },
+            { id: 'hw_c1', name: '第一章-2' },
+            { id: 'hw_c2', name: '第二章-2' },
+            { id: 'hw_c3', name: '第三章-2' }
+          ]
+        },
+        {
+          name: '第四章至第七章 · 超星作业', kind: 'chap',
+          chapters: [
+            { id: 'c4', name: '第四章' },
+            { id: 'c5', name: '第五章' },
+            { id: 'c6', name: '第六章' },
+            { id: 'c7', name: '第七章' }
+          ]
+        }
+      ]
+    },
+    {
+      id: 'db', name: '数据库', title: '数据库刷题', kicker: '数据库原理及应用', desc: '第一至八章',
+      groups: [
+        {
+          name: '按章节练习', kind: 'chap',
+          chapters: [
+            { id: 'db1', name: '第一章' },
+            { id: 'db2', name: '第二章' },
+            { id: 'db3', name: '第三章' },
+            { id: 'db4', name: '第四章' },
+            { id: 'db5', name: '第五章' },
+            { id: 'db6', name: '第六章' },
+            { id: 'db7', name: '第七章' },
+            { id: 'db8', name: '第八章' }
+          ]
+        }
+      ]
+    }
   ];
-  var HW = [
-    { id: 'hw_dl', name: '导论-2' },
-    { id: 'hw_c1', name: '第一章-2' },
-    { id: 'hw_c2', name: '第二章-2' },
-    { id: 'hw_c3', name: '第三章-2' }
-  ];
-  var ALLCH = CH.concat(HW);
+
+  var SUBJ_MAP = {};
+  var CH_MAP = {};
+  var ALLCH = [];
+  SUBJECTS.forEach(function (s) {
+    SUBJ_MAP[s.id] = s;
+    s.groups.forEach(function (g) {
+      g.chapters.forEach(function (c) {
+        c.subject = s.id;
+        c.groupName = g.name;
+        CH_MAP[c.id] = c;
+        ALLCH.push(c);
+      });
+    });
+  });
+
   var TYPE = { s: '单选题', m: '多选题', j: '判断题' };
   var LETTER = ['A', 'B', 'C', 'D', 'E', 'F', 'G'];
   var KEY = 'mayuan.v2.';
@@ -47,10 +102,17 @@
   var settings = Object.assign({ autoNext: false, shuffle: true, theme: '' }, load('settings', {}));
   save('settings', settings);
 
+  var activeSubject = load('subject', 'mayuan');
+  if (!SUBJ_MAP[activeSubject]) activeSubject = 'mayuan';
+
   var all = [];
   var MAP = new Map();
   function refresh() {
-    all = (window.QB || []).concat(window.QB_ZUOYE || []).concat(custom);
+    all = (window.QB || [])
+      .concat(window.QB_ZUOYE || [])
+      .concat(window.QB_MAYUAN47 || [])
+      .concat(window.QB_DB || [])
+      .concat(custom);
     MAP = new Map(all.map(function (q) { return [q.id, q]; }));
     wrong = wrong.filter(function (id) { return MAP.has(id); });
     fav = fav.filter(function (id) { return MAP.has(id); });
@@ -63,6 +125,48 @@
   var ui = { view: 'home' };
   var session = null;
   var last = null;
+
+  function curSubject() { return SUBJ_MAP[activeSubject] || SUBJECTS[0]; }
+  function subjectOf(q) { var c = CH_MAP[q.ch]; return c ? c.subject : null; }
+  function chapterName(id) {
+    return CH_MAP[id] ? CH_MAP[id].name : '全部';
+  }
+  function subjectQuestions(sid) {
+    sid = sid || activeSubject;
+    return all.filter(function (q) { return subjectOf(q) === sid; });
+  }
+  function subjectChapters(sid) {
+    sid = sid || activeSubject;
+    var out = [];
+    SUBJECTS.forEach(function (s) {
+      if (s.id !== sid) return;
+      s.groups.forEach(function (g) {
+        g.chapters.forEach(function (c) { out.push(c); });
+      });
+    });
+    return out;
+  }
+  function typeSummary(list) {
+    var n = { s: 0, m: 0, j: 0 };
+    list.forEach(function (q) { if (n[q.t] != null) n[q.t]++; });
+    var parts = [];
+    if (n.s) parts.push('单选 ' + n.s);
+    if (n.m) parts.push('多选 ' + n.m);
+    if (n.j) parts.push('判断 ' + n.j);
+    return parts.join(' · ');
+  }
+  function staticAns(q) {
+    return q.a.map(function (i) {
+      return q.t === 'j' ? q.o[i] : (LETTER[i] ? LETTER[i] + '. ' : '') + q.o[i];
+    }).join('；');
+  }
+  function detailHtml(q) {
+    var parts = [];
+    parts.push(q.e ? esc(q.e) : '暂无解析');
+    if (q.src) parts.push('来源：' + esc(q.src));
+    if (q.kp) parts.push('知识点：' + esc(q.kp));
+    return parts.join('<br>');
+  }
 
   function toast(msg) {
     var t = $('#toast');
@@ -78,7 +182,13 @@
     if (!t) t = (window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches) ? 'dark' : 'light';
     document.documentElement.setAttribute('data-theme', t);
   }
+  function applySubjectChrome() {
+    document.documentElement.setAttribute('data-subject', activeSubject);
+    var meta = document.querySelector('meta[name="theme-color"]');
+    if (meta) meta.setAttribute('content', activeSubject === 'db' ? '#0f766e' : '#2563eb');
+  }
   applyTheme();
+  applySubjectChrome();
 
   /* ---------- stats ---------- */
   function accOf(list) {
@@ -92,14 +202,21 @@
   function doneOf(list) {
     return list.filter(function (q) { return stats[q.id]; }).length;
   }
-  function chapterName(id) {
-    for (var i = 0; i < ALLCH.length; i++) if (ALLCH[i].id === id) return ALLCH[i].name;
-    return '全部';
+  function scopedWrongIds() {
+    return wrong.filter(function (id) {
+      var q = MAP.get(id);
+      return q && subjectOf(q) === activeSubject;
+    });
+  }
+  function scopedFavIds() {
+    return fav.filter(function (id) {
+      var q = MAP.get(id);
+      return q && subjectOf(q) === activeSubject;
+    });
   }
 
   /* ---------- navigation ---------- */
   var TITLES = {
-    home: ['马原刷题', '导论 · 第一至三章'],
     quiz: ['练习', ''],
     result: ['本轮结果', '看看错在哪'],
     wrong: ['错题本', '答对后自动移出'],
@@ -109,12 +226,14 @@
   };
   function go(view) {
     ui.view = view;
-    var t = TITLES[view] || TITLES.home;
+    var cs = curSubject();
+    var t = view === 'home' ? [cs.title, cs.desc] : (TITLES[view] || [cs.title, cs.desc]);
     $('#barTitle').textContent = t[0];
     var sub = t[1];
     if (view === 'quiz' && session) sub = modeName(session.ch);
     $('#barSub').textContent = sub;
     backBtn.hidden = view === 'home';
+    applySubjectChrome();
     render();
     window.scrollTo(0, 0);
   }
@@ -138,43 +257,60 @@
   }
 
   /* ---------- home ---------- */
+  function chapCard(c) {
+    var list = all.filter(function (q) { return q.ch === c.id; });
+    var a = accOf(list);
+    var d = doneOf(list);
+    var sub = c.sub || typeSummary(list);
+    return '<button class="chap" data-act="start" data-ch="' + c.id + '">' +
+      '<span class="chap-h"><span class="chap-name">' + esc(c.name) + '</span>' +
+      '<span class="chap-n">' + list.length + ' 题</span></span>' +
+      '<span class="chap-sub">' + esc(sub) + '</span>' +
+      '<span class="chap-bar"><i style="width:' + a.pct + '%"></i></span>' +
+      '<span class="chap-f"><span>正确率 <b>' + a.pct + '%</b></span><span>已做 ' + d + ' / ' + list.length + '</span></span>' +
+      '</button>';
+  }
+  function hwCard(c) {
+    var list = all.filter(function (q) { return q.ch === c.id; });
+    var a = accOf(list);
+    var d = doneOf(list);
+    return '<button class="hwcard" data-act="start" data-ch="' + c.id + '">' +
+      '<span class="hw-name">' + esc(c.name) + '</span>' +
+      '<span class="hw-meta">' + list.length + ' 题 · 正确率 <b>' + a.pct + '%</b> · 已做 ' + d + '</span>' +
+      '<span class="hw-bar"><i style="width:' + a.pct + '%"></i></span>' +
+      '</button>';
+  }
   function viewHome() {
-    var total = all.length;
-    var done = doneOf(all);
-    var acc = accOf(all);
-    var wrongCount = wrong.length;
-    var favCount = fav.length;
-    var customCount = custom.length;
+    var cs = curSubject();
+    var list = subjectQuestions();
+    var total = list.length;
+    var done = doneOf(list);
+    var acc = accOf(list);
+    var wrongCount = scopedWrongIds().length;
+    var favCount = scopedFavIds().length;
+    var customCount = list.filter(function (q) { return q.custom; }).length;
+    var builtinCount = total - customCount;
 
-    var hwCards = HW.map(function (c) {
-      var list = all.filter(function (q) { return q.ch === c.id; });
-      var a = accOf(list);
-      var d = doneOf(list);
-      return '<button class="hwcard" data-act="start" data-ch="' + c.id + '">' +
-        '<span class="hw-name">' + c.name + '</span>' +
-        '<span class="hw-meta">' + list.length + ' 题 · 正确率 <b>' + a.pct + '%</b> · 已做 ' + d + '</span>' +
-        '<span class="hw-bar"><i style="width:' + a.pct + '%"></i></span>' +
-        '</button>';
+    var tabs = SUBJECTS.map(function (s) {
+      var n = subjectQuestions(s.id).length;
+      return '<button class="subtab' + (s.id === activeSubject ? ' active' : '') + '" data-act="subject" data-subject="' + s.id + '">' +
+        '<b>' + esc(s.name) + '</b><span>' + n + ' 题</span></button>';
     }).join('');
 
-    var chapters = CH.map(function (c) {
-      var list = all.filter(function (q) { return q.ch === c.id; });
-      var a = accOf(list);
-      var d = doneOf(list);
-      return '<button class="chap" data-act="start" data-ch="' + c.id + '">' +
-        '<span class="chap-h"><span class="chap-name">' + c.name + '</span>' +
-        '<span class="chap-n">' + list.length + ' 题</span></span>' +
-        '<span class="chap-sub">' + c.sub + '</span>' +
-        '<span class="chap-bar"><i style="width:' + a.pct + '%"></i></span>' +
-        '<span class="chap-f"><span>正确率 <b>' + a.pct + '%</b></span><span>已做 ' + d + ' / ' + list.length + '</span></span>' +
-        '</button>';
+    var groups = cs.groups.map(function (g) {
+      if (g.kind === 'hw') {
+        return '<h2>' + esc(g.name) + '</h2><div class="grid2">' +
+          g.chapters.map(hwCard).join('') + '</div>';
+      }
+      return '<h2>' + esc(g.name) + '</h2>' + g.chapters.map(chapCard).join('');
     }).join('');
 
     return '<section class="view">' +
+      '<div class="subtabs">' + tabs + '</div>' +
       '<div class="hero">' +
         '<div class="hero-top">' +
           '<div>' +
-            '<div class="hero-kicker">马克思主义基本原理</div>' +
+            '<div class="hero-kicker">' + esc(cs.kicker) + '</div>' +
             '<div class="hero-num">' + acc.pct + '%<span> 总正确率</span></div>' +
             '<div class="muted">已练 ' + done + ' / ' + total + ' 题 · 答对 ' + acc.r + ' 次</div>' +
           '</div>' +
@@ -185,17 +321,15 @@
           '<button class="btn" data-act="wrongStart">错题重练' + (wrongCount ? '（' + wrongCount + '）' : '') + '</button>' +
         '</div>' +
       '</div>' +
-      '<h2>作业原题</h2>' +
-      '<div class="grid2">' + hwCards + '</div>' +
-      '<h2>按章节练习</h2>' +
-      chapters +
-      '<div class="card list" style="margin-top:8px">' +
+      groups +
+      '<div class="card list" style="margin-top:18px">' +
         '<button data-act="goto" data-view="wrong"><span class="ico">✕</span>错题本<span class="chev">' + wrongCount + ' 题 →</span></button>' +
         '<button data-act="goto" data-view="fav"><span class="ico">★</span>收藏夹<span class="chev">' + favCount + ' 题 →</span></button>' +
         '<button data-act="goto" data-view="import"><span class="ico">＋</span>导入题目<span class="chev">' + customCount + ' 题 →</span></button>' +
         '<button data-act="goto" data-view="settings"><span class="ico">⚙</span>设置<span class="chev">→</span></button>' +
       '</div>' +
-      '<p class="foot">教材题库 ' + (total - (window.QB_ZUOYE || []).length - custom.length) + ' 题，作业原题 ' + (window.QB_ZUOYE || []).length + ' 题。记录保存在本机。</p>' +
+      '<p class="foot">' + esc(cs.name) + '题库 ' + builtinCount + ' 题' +
+        (customCount ? '，自建 ' + customCount + ' 题' : '') + '。记录保存在本机。</p>' +
       '</section>';
   }
 
@@ -207,15 +341,15 @@
   }
   function start(ch) {
     var list;
-    if (ch === 'wrong') list = wrong.map(function (id) { return MAP.get(id); }).filter(Boolean);
-    else if (ch === 'fav') list = fav.map(function (id) { return MAP.get(id); }).filter(Boolean);
-    else if (ch === 'all') list = all.slice();
+    if (ch === 'wrong') list = scopedWrongIds().map(function (id) { return MAP.get(id); }).filter(Boolean);
+    else if (ch === 'fav') list = scopedFavIds().map(function (id) { return MAP.get(id); }).filter(Boolean);
+    else if (ch === 'all') list = subjectQuestions().slice();
     else list = all.filter(function (q) { return q.ch === ch; });
 
     if (!list.length) { toast(ch === 'wrong' ? '错题本是空的' : ch === 'fav' ? '收藏夹是空的' : '没有题目'); return; }
     if (ch === 'all') list = shuffle(list);
     session = {
-      ch: ch, idx: 0, answers: {}, picks: {}, start: Date.now(),
+      ch: ch, subject: activeSubject, idx: 0, answers: {}, picks: {}, start: Date.now(),
       list: list.map(function (q) { return { qid: q.id, order: orderFor(q) }; })
     };
     go('quiz');
@@ -278,14 +412,15 @@
       ? '<div class="fb ' + (ans.ok ? 'ok' : 'bad') + '">' +
           '<div class="fb-title">' + (ans.ok ? '✓ 回答正确' : '✕ 回答错误') + '</div>' +
           (ans.ok ? '' : '<div class="fb-line">正确答案：<b>' + esc(ansText) + '</b></div>') +
-          '<div class="fb-exp">' + esc(q.e || '') + '</div>' +
+          (q.e ? '<div class="fb-exp">' + esc(q.e) + '</div>' : '') +
+          (q.src ? '<div class="fb-src">来源：' + esc(q.src) + '</div>' : '') +
           (q.kp ? '<div class="fb-kp">知识点：' + esc(q.kp) + '</div>' : '') +
         '</div>'
       : '<div class="hint">' + (q.t === 'm' ? '多选题：选出所有正确项后点“提交答案”' : '点击选项作答，即时看解析') + '</div>';
 
     return '<section class="view">' +
       '<div class="qhead">' +
-        '<span class="tag">' + chapterName(q.ch) + '</span>' +
+        '<span class="tag">' + esc(chapterName(q.ch)) + '</span>' +
         '<span class="tag ghost">' + TYPE[q.t] + '</span>' +
         '<span class="qidx">' + (session.idx + 1) + ' / ' + total + '</span>' +
         '<button class="star' + (isFav ? ' on' : '') + '" data-act="fav" aria-label="收藏">★</button>' +
@@ -381,7 +516,8 @@
       ok: items.filter(function (x) { return x.a && x.a.ok; }).length,
       total: items.length,
       ms: Date.now() - session.start,
-      ch: session.ch
+      ch: session.ch,
+      subject: session.subject
     };
     session = null;
     go('result');
@@ -399,9 +535,9 @@
       var q = x.q;
       var yours = (x.a.sel || []).map(function (i) { return q.o[i]; }).join('；') || '未作答';
       return '<details class="rq"><summary>' + esc(q.q) + '</summary><div class="body">' +
-        '<div>正确答案：<b>' + esc(q.a.map(function (i) { return q.o[i]; }).join('；')) + '</b></div>' +
+        '<div>正确答案：<b>' + esc(staticAns(q)) + '</b></div>' +
         '<div>你的答案：' + esc(yours) + '</div>' +
-        '<div style="margin-top:6px">' + esc(q.e || '') + '</div></div></details>';
+        '<div style="margin-top:6px">' + detailHtml(q) + '</div></div></details>';
     }).join('');
 
     return '<section class="view result">' +
@@ -422,22 +558,22 @@
 
   /* ---------- wrong book ---------- */
   function viewWrong() {
-    var items = wrong.map(function (id) { return MAP.get(id); }).filter(Boolean);
+    var items = scopedWrongIds().map(function (id) { return MAP.get(id); }).filter(Boolean);
     var cards = items.map(function (q) {
       var st = stats[q.id] || {};
       var yours = st.last ? st.last.map(function (i) { return q.o[i]; }).join('；') : '暂无';
       return '<article class="wq">' +
-        '<div class="wq-top"><span class="tag">' + chapterName(q.ch) + '</span><span class="tag ghost">' + TYPE[q.t] + '</span>' +
+        '<div class="wq-top"><span class="tag">' + esc(chapterName(q.ch)) + '</span><span class="tag ghost">' + TYPE[q.t] + '</span>' +
         '<span class="muted" style="margin-left:auto;font-size:11px">错 ' + (st.w || 0) + ' 次 / 对 ' + (st.r || 0) + ' 次</span></div>' +
         '<div class="wq-q">' + esc(q.q) + '</div>' +
-        '<div class="wq-a">正确答案：<b>' + esc(q.a.map(function (i) { return q.o[i]; }).join('；')) + '</b>　最近作答：' + esc(yours) + '</div>' +
-        '<details><summary>查看解析</summary><p>' + esc(q.e || '') + (q.kp ? '<br>知识点：' + esc(q.kp) : '') + '</p></details>' +
+        '<div class="wq-a">正确答案：<b>' + esc(staticAns(q)) + '</b>　最近作答：' + esc(yours) + '</div>' +
+        '<details><summary>查看解析</summary><p>' + detailHtml(q) + '</p></details>' +
         '<div class="ops"><button class="link" data-act="unwrong" data-id="' + q.id + '">移出错题本</button></div>' +
         '</article>';
     }).join('');
 
     if (!items.length) {
-      return '<section class="view"><div class="empty"><p>错题本是空的</p><span>答错的题会自动收进来，答对后自动移出</span>' +
+      return '<section class="view"><div class="empty"><p>' + esc(curSubject().name) + '错题本是空的</p><span>答错的题会自动收进来，答对后自动移出</span>' +
         '<button class="btn" style="margin-top:16px" data-act="home">去练习</button></div></section>';
     }
     return '<section class="view">' +
@@ -449,19 +585,19 @@
 
   /* ---------- favorites ---------- */
   function viewFav() {
-    var items = fav.map(function (id) { return MAP.get(id); }).filter(Boolean);
+    var items = scopedFavIds().map(function (id) { return MAP.get(id); }).filter(Boolean);
     var cards = items.map(function (q) {
       return '<article class="wq">' +
-        '<div class="wq-top"><span class="tag">' + chapterName(q.ch) + '</span><span class="tag ghost">' + TYPE[q.t] + '</span></div>' +
+        '<div class="wq-top"><span class="tag">' + esc(chapterName(q.ch)) + '</span><span class="tag ghost">' + TYPE[q.t] + '</span></div>' +
         '<div class="wq-q">' + esc(q.q) + '</div>' +
-        '<div class="wq-a">正确答案：<b>' + esc(q.a.map(function (i) { return q.o[i]; }).join('；')) + '</b></div>' +
-        '<details><summary>查看解析</summary><p>' + esc(q.e || '') + (q.kp ? '<br>知识点：' + esc(q.kp) : '') + '</p></details>' +
+        '<div class="wq-a">正确答案：<b>' + esc(staticAns(q)) + '</b></div>' +
+        '<details><summary>查看解析</summary><p>' + detailHtml(q) + '</p></details>' +
         '<div class="ops"><button class="link" data-act="unfav" data-id="' + q.id + '">取消收藏</button></div>' +
         '</article>';
     }).join('');
 
     if (!items.length) {
-      return '<section class="view"><div class="empty"><p>收藏夹是空的</p><span>刷题时点右上角的 ★ 就能收藏</span>' +
+      return '<section class="view"><div class="empty"><p>' + esc(curSubject().name) + '收藏夹是空的</p><span>刷题时点右上角的 ★ 就能收藏</span>' +
         '<button class="btn" style="margin-top:16px" data-act="home">去练习</button></div></section>';
     }
     return '<section class="view">' +
@@ -471,20 +607,24 @@
 
   /* ---------- import ---------- */
   function viewImport() {
+    var cs = curSubject();
+    var chs = subjectChapters();
+    var chLabels = chs.map(function (c) { return c.id + ' ' + c.name; }).join(' / ');
+    var count = custom.filter(function (q) { return subjectOf(q) === activeSubject; }).length;
     return '<section class="view">' +
       '<div class="card" style="padding:14px;margin-top:12px">' +
-        '<p style="font-size:13px;line-height:1.7">把作业题按下面格式贴进来，就能混进题库一起刷：<br>' +
-        '<code>ch</code> 章节 dl / c1 / c2 / c3　<code>t</code> 题型 s 单选 / m 多选 / j 判断<br>' +
+        '<p style="font-size:13px;line-height:1.7">把题目按下面格式贴进来，会导入到当前科目「' + esc(cs.name) + '」：<br>' +
+        '<code>ch</code> 章节（' + esc(chLabels) + '）　<code>t</code> 题型 s 单选 / m 多选 / j 判断<br>' +
         '<code>q</code> 题干　<code>o</code> 选项　<code>a</code> 正确答案下标（从 0 开始）　<code>e</code> 解析</p>' +
       '</div>' +
-      '<pre>[{"ch":"c1","t":"s","q":"世界的本原是（　）","o":["物质","意识","精神","感觉"],"a":[0],"e":"世界统一于物质。"}]</pre>' +
+      '<pre>[{"ch":"' + chs[0].id + '","t":"s","q":"示例题干（　）","o":["选项一","选项二","选项三","选项四"],"a":[0],"e":"示例解析。"}]</pre>' +
       '<textarea id="impBox" placeholder="在这里粘贴 JSON 数组…"></textarea>' +
       '<div class="row" style="margin-top:12px">' +
         '<button class="btn primary" style="flex:1" data-act="doImport">导入并合并</button>' +
         '<button class="btn" data-act="doExport">导出</button>' +
       '</div>' +
-      '<p class="muted" style="margin-top:12px">已导入 ' + custom.length + ' 题。数据保存在本机，建议导出备份。</p>' +
-      (custom.length ? '<button class="btn danger block" style="margin-top:12px" data-act="clearCustom">清空已导入的 ' + custom.length + ' 题</button>' : '') +
+      '<p class="muted" style="margin-top:12px">' + esc(cs.name) + '已导入 ' + count + ' 题。数据保存在本机，建议导出备份。</p>' +
+      (count ? '<button class="btn danger block" style="margin-top:12px" data-act="clearCustom">清空' + esc(cs.name) + '已导入的 ' + count + ' 题</button>' : '') +
       '</section>';
   }
 
@@ -493,6 +633,7 @@
     try { data = JSON.parse(text); } catch (e) { return { err: 'JSON 格式有误：' + e.message }; }
     if (!Array.isArray(data)) data = [data];
     if (!data.length) return { err: '没有读到题目' };
+    var chs = subjectChapters().map(function (c) { return c.id; });
     var out = [];
     for (var i = 0; i < data.length; i++) {
       var d = data[i] || {};
@@ -503,11 +644,12 @@
       if (d.a.some(function (x) { return !Number.isInteger(x) || x < 0 || x >= d.o.length; })) return { err: '第 ' + n + ' 题答案下标越界' };
       var t = ['s', 'm', 'j'].indexOf(d.t) >= 0 ? d.t : (d.a.length > 1 ? 'm' : 's');
       if (t === 's' && d.a.length !== 1) return { err: '第 ' + n + ' 题是单选，答案应只有 1 个' };
-      if (t === 'j' && d.o.length !== 2) return { err: '第 ' + n + ' 题是判断题，选项应只有“正确/错误”两个' };
+      if (t === 'j' && d.o.length !== 2) return { err: '第 ' + n + ' 题是判断题，选项应只有两个' };
+      var ch = d.ch || chs[0];
+      if (chs.indexOf(ch) < 0) return { err: '第 ' + n + ' 题章节 ch 不属于当前科目（可用：' + chs.join(' / ') + '）' };
       out.push({
         id: 'custom-' + Date.now().toString(36) + '-' + i + '-' + Math.random().toString(36).slice(2, 6),
-        ch: ['dl', 'c1', 'c2', 'c3'].indexOf(d.ch) >= 0 ? d.ch : 'dl',
-        t: t, q: d.q, o: d.o.map(String), a: d.a.slice().sort(function (x, y) { return x - y; }),
+        ch: ch, t: t, q: d.q, o: d.o.map(String), a: d.a.slice().sort(function (x, y) { return x - y; }),
         e: d.e || '', kp: d.kp || '自建题目', custom: true
       });
     }
@@ -516,9 +658,11 @@
 
   /* ---------- settings ---------- */
   function viewSettings() {
-    var total = all.length;
-    var done = doneOf(all);
-    var acc = accOf(all);
+    var cs = curSubject();
+    var list = subjectQuestions();
+    var total = list.length;
+    var done = doneOf(list);
+    var acc = accOf(list);
     function toggle(k, title, sub) {
       return '<div class="setrow">' +
         '<div class="lab"><b>' + title + '</b><span>' + sub + '</span></div>' +
@@ -528,8 +672,8 @@
     var dark = document.documentElement.getAttribute('data-theme') === 'dark';
     return '<section class="view">' +
       '<div class="grid2" style="margin-top:12px">' +
-        '<div class="tile"><span class="t">' + done + ' / ' + total + '</span><span class="d">已练题目</span></div>' +
-        '<div class="tile"><span class="t">' + acc.pct + '%</span><span class="d">累计正确率</span></div>' +
+        '<div class="tile"><span class="t">' + done + ' / ' + total + '</span><span class="d">' + esc(cs.name) + '已练题目</span></div>' +
+        '<div class="tile"><span class="t">' + acc.pct + '%</span><span class="d">' + esc(cs.name) + '累计正确率</span></div>' +
       '</div>' +
       '<div class="card list" style="margin-top:14px">' +
         toggle('autoNext', '答对自动下一题', '答错时停留在解析页') +
@@ -540,7 +684,7 @@
         '</div>' +
       '</div>' +
       '<p class="muted" style="margin:16px 2px">答题记录、错题本、收藏都保存在本机，不会上传。清除浏览器数据会丢失。</p>' +
-      '<button class="btn danger block" data-act="reset">清除全部答题记录</button>' +
+      '<button class="btn danger block" data-act="reset">清除全部科目的答题记录</button>' +
       '</section>';
   }
 
@@ -550,6 +694,16 @@
     if (!el) return;
     var act = el.getAttribute('data-act');
 
+    if (act === 'subject') {
+      var sid = el.getAttribute('data-subject');
+      if (SUBJ_MAP[sid] && sid !== activeSubject) {
+        activeSubject = sid;
+        save('subject', activeSubject);
+        applySubjectChrome();
+        go('home');
+      }
+      return;
+    }
     if (act === 'start') { start(el.getAttribute('data-ch')); return; }
     if (act === 'random') { start('all'); return; }
     if (act === 'wrongStart') { start('wrong'); return; }
@@ -567,7 +721,16 @@
     if (act === 'next') { nextQ(); return; }
     if (act === 'prev') { prevQ(); return; }
     if (act === 'skip') { skipQ(); return; }
-    if (act === 'again') { if (last) start(last.ch); else go('home'); return; }
+    if (act === 'again') {
+      if (last) {
+        if (last.subject && SUBJ_MAP[last.subject]) {
+          activeSubject = last.subject;
+          save('subject', activeSubject);
+        }
+        start(last.ch);
+      } else go('home');
+      return;
+    }
     if (act === 'fav') {
       var c2 = cur();
       if (!c2) return;
@@ -598,9 +761,10 @@
       return;
     }
     if (act === 'clearwrong') {
-      if (!wrong.length) return;
-      if (!confirm('清空错题本？')) return;
-      wrong = [];
+      var wids = scopedWrongIds();
+      if (!wids.length) return;
+      if (!confirm('清空「' + curSubject().name + '」错题本？')) return;
+      wrong = wrong.filter(function (id) { return wids.indexOf(id) < 0; });
       save('wrong', wrong);
       render();
       toast('错题本已清空');
@@ -621,8 +785,9 @@
     if (act === 'doExport') {
       var b2 = $('#impBox');
       if (!b2) return;
-      if (!custom.length) { toast('还没有导入过题目'); return; }
-      b2.value = JSON.stringify(custom.map(function (q) {
+      var mine = custom.filter(function (q) { return subjectOf(q) === activeSubject; });
+      if (!mine.length) { toast('当前科目还没有导入过题目'); return; }
+      b2.value = JSON.stringify(mine.map(function (q) {
         return { ch: q.ch, t: q.t, q: q.q, o: q.o, a: q.a, e: q.e, kp: q.kp };
       }), null, 1);
       b2.focus();
@@ -633,8 +798,10 @@
       return;
     }
     if (act === 'clearCustom') {
-      if (!confirm('删除全部导入的题目？')) return;
-      custom = [];
+      var mineCount = custom.filter(function (q) { return subjectOf(q) === activeSubject; }).length;
+      if (!mineCount) return;
+      if (!confirm('删除「' + curSubject().name + '」全部导入的 ' + mineCount + ' 题？')) return;
+      custom = custom.filter(function (q) { return subjectOf(q) !== activeSubject; });
       save('custom', custom);
       refresh();
       go('import');
@@ -656,7 +823,7 @@
       return;
     }
     if (act === 'reset') {
-      if (!confirm('清除全部答题记录、错题本和收藏？导入的题目会保留。')) return;
+      if (!confirm('清除全部科目的答题记录、错题本和收藏？导入的题目会保留。')) return;
       stats = {}; wrong = []; fav = []; session = null; last = null;
       save('stats', stats); save('wrong', wrong); save('fav', fav);
       go('home');
@@ -667,7 +834,7 @@
 
   document.addEventListener('keydown', function (ev) {
     if (ui.view !== 'quiz') return;
-    if (ev.key >= '1' && ev.key <= '4') {
+    if (/^[1-7]$/.test(ev.key)) {
       var i = parseInt(ev.key, 10) - 1;
       var btn = main.querySelector('.opt[data-i="' + i + '"]');
       if (btn && !btn.disabled) { ev.preventDefault(); choose(i); }
