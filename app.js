@@ -60,7 +60,7 @@
     });
   });
 
-  var TYPE = { s: '单选题', m: '多选题', j: '判断题' };
+  var TYPE = { s: '单选题', m: '多选题', j: '判断题', b: '填空题' };
   var LETTER = ['A', 'B', 'C', 'D', 'E', 'F', 'G'];
   var KEY = 'mayuan.v2.';
 
@@ -137,18 +137,46 @@
     return out;
   }
   function typeSummary(list) {
-    var n = { s: 0, m: 0, j: 0 };
+    var n = { s: 0, m: 0, j: 0, b: 0 };
     list.forEach(function (q) { if (n[q.t] != null) n[q.t]++; });
     var parts = [];
     if (n.s) parts.push('单选 ' + n.s);
     if (n.m) parts.push('多选 ' + n.m);
     if (n.j) parts.push('判断 ' + n.j);
+    if (n.b) parts.push('填空 ' + n.b);
     return parts.join(' · ');
   }
   function staticAns(q) {
+    if (q.t === 'b') {
+      return (q.ans || []).map(function (x, i) {
+        return (q.ans.length > 1 ? '第' + (i + 1) + '空：' : '') + x;
+      }).join('；');
+    }
     return q.a.map(function (i) {
       return q.t === 'j' ? q.o[i] : (LETTER[i] ? LETTER[i] + '. ' : '') + q.o[i];
     }).join('；');
+  }
+  function blankNorm(s) {
+    return String(s == null ? '' : s).trim()
+      .replace(/[‘’“”"]/g, "'")
+      .replace(/[；;]+$/, '')
+      .replace(/\s+/g, ' ')
+      .replace(/\s*([=<>(),.*])\s*/g, '$1')
+      .toLowerCase();
+  }
+  function blankMatch(input, answer) {
+    return blankNorm(input) === blankNorm(answer);
+  }
+  function chosenText(q, sel) {
+    if (q.t === 'b') {
+      return (sel || []).map(function (v, i) {
+        return ((sel || []).length > 1 ? '第' + (i + 1) + '空：' : '') + v;
+      }).join('；') || '未作答';
+    }
+    return (sel || []).map(function (i) { return q.o[i]; }).join('；') || '未作答';
+  }
+  function templateBlock(q) {
+    return q.tpl ? '<pre class="blank-tpl">' + esc(q.tpl) + '</pre>' : '';
   }
   function optionListHtml(q) {
     if (!q.oa || !q.oa.length) return '';
@@ -163,6 +191,7 @@
   }
   function detailHtml(q) {
     var parts = [];
+    if (q.tpl) parts.push('<div class="ex-block"><div class="ex-h">题目模板</div>' + templateBlock(q) + '</div>');
     if (q.qe) parts.push('<div class="ex-block"><div class="ex-h">题目在问什么</div><div class="ex-text">' + esc(q.qe) + '</div></div>');
     parts.push(optionListHtml(q));
     parts.push('<div class="ex-block"><div class="ex-h">答案解析</div><div class="ex-text">' + esc(q.e || '暂无解析') + '</div></div>');
@@ -381,8 +410,9 @@
     var pct = Math.round((session.idx + (locked ? 1 : 0)) * 100 / total);
     var isLast = session.idx === total - 1;
     var isFav = fav.indexOf(q.id) >= 0;
+    var isBlank = q.t === 'b';
 
-    var opts = e.order.map(function (orig, i) {
+    var opts = isBlank ? '' : e.order.map(function (orig, i) {
       var cls = '';
       if (locked) {
         if (q.a.indexOf(orig) >= 0) cls = 'ok';
@@ -396,20 +426,39 @@
         '<span class="k">' + k + '</span><span class="t">' + esc(q.o[orig]) + '</span>' + optWhy + '</button>';
     }).join('');
 
-    var ansText = q.a.map(function (orig) {
+    var ansText = isBlank ? staticAns(q) : q.a.map(function (orig) {
       return q.t === 'j' ? q.o[orig] : LETTER[e.order.indexOf(orig)] + '. ' + q.o[orig];
     }).join('；');
+
+    var blankHtml = '';
+    if (isBlank) {
+      var nbl = q.blanks || (q.ans || []).length || 1;
+      var rows = [];
+      for (var bi = 0; bi < nbl; bi++) {
+        if (!locked) {
+          rows.push('<label class="blank-row"><span class="blank-no">第 ' + (bi + 1) + ' 空</span>' +
+            '<input class="blank-input" data-i="' + bi + '" type="text" placeholder="输入第 ' + (bi + 1) + ' 空答案" autocomplete="off" autocapitalize="off" spellcheck="false"></label>');
+        } else {
+          var uval = (ans.sel || [])[bi] || '';
+          var good = blankMatch(uval, (q.ans || [])[bi]);
+          rows.push('<div class="blank-row ' + (good ? 'ok' : 'bad') + '"><span class="blank-no">第 ' + (bi + 1) + ' 空</span>' +
+            '<div class="blank-val"><code>' + esc(uval || '未作答') + '</code>' +
+            (good ? '' : '<span class="blank-right">正确：<code>' + esc((q.ans || [])[bi]) + '</code></span>') + '</div></div>');
+        }
+      }
+      blankHtml = '<div class="blank-panel' + (locked ? ' locked' : '') + '">' + rows.join('') + '</div>';
+    }
 
     var foot;
     if (locked) {
       foot = '<div class="qfoot">' +
         '<button class="btn ghost" data-act="prev"' + (session.idx === 0 ? ' disabled' : '') + '>上一题</button>' +
         '<button class="btn primary" data-act="next">' + (isLast ? '查看结果' : '下一题') + '</button></div>';
-    } else if (q.t === 'm') {
+    } else if (q.t === 'm' || isBlank) {
       foot = '<div class="qfoot">' +
         '<button class="btn ghost" data-act="prev"' + (session.idx === 0 ? ' disabled' : '') + '>上一题</button>' +
         '<button class="btn ghost" data-act="skip">跳过</button>' +
-        '<button class="btn primary" data-act="submit"' + (picks.length ? '' : ' disabled') + '>提交答案</button></div>';
+        '<button class="btn primary" data-act="submit"' + (q.t === 'm' && !picks.length ? ' disabled' : '') + '>提交答案</button></div>';
     } else {
       foot = '<div class="qfoot">' +
         '<button class="btn ghost" data-act="prev"' + (session.idx === 0 ? ' disabled' : '') + '>上一题</button>' +
@@ -433,7 +482,7 @@
           (q.src ? '<div class="fb-src">来源：' + esc(q.src) + '</div>' : '') +
           (q.kp ? '<div class="fb-kp">知识点：' + esc(q.kp) + '</div>' : '') +
         '</div>'
-      : '<div class="hint">' + (q.t === 'm' ? '多选题：选出所有正确项后点“提交答案”' : '点击选项作答，即时看解析') + '</div>';
+      : '<div class="hint">' + (isBlank ? '填空题：在每个输入框中填写答案后点“提交答案”' : q.t === 'm' ? '多选题：选出所有正确项后点“提交答案”' : '点击选项作答，即时看解析') + '</div>';
 
     return '<section class="view">' +
       '<div class="qhead">' +
@@ -444,8 +493,9 @@
       '</div>' +
       '<div class="progress"><i style="width:' + pct + '%"></i></div>' +
       '<div class="qtext">' + esc(q.q) + '</div>' +
+      (isBlank ? templateBlock(q) : '') +
       stemHelp +
-      '<div class="opts">' + opts + '</div>' +
+      (isBlank ? blankHtml : '<div class="opts">' + opts + '</div>') +
       fb + foot +
       '</section>';
   }
@@ -475,18 +525,11 @@
     return true;
   }
 
-  function grade(sel) {
-    var c = cur();
-    if (!c) return;
-    var q = c.q;
-    if (session.answers[q.id]) return;
-    var ok = sameSet(sel, q.a);
-    session.answers[q.id] = { sel: sel.slice().sort(function (a, b) { return a - b; }), ok: ok };
+  function recordAnswer(q, ok, lastSel) {
     delete session.picks[q.id];
-
     var st = stats[q.id] || { r: 0, w: 0 };
     if (ok) st.r = (st.r || 0) + 1; else st.w = (st.w || 0) + 1;
-    st.last = sel.slice();
+    st.last = lastSel.slice();
     stats[q.id] = st;
     var wi = wrong.indexOf(q.id);
     if (!ok && wi < 0) wrong.push(q.id);
@@ -501,6 +544,25 @@
         if (ui.view === 'quiz' && session && session.idx === at && session.answers[q.id]) nextQ();
       }, 850);
     }
+  }
+  function grade(sel) {
+    var c = cur();
+    if (!c) return;
+    var q = c.q;
+    if (session.answers[q.id]) return;
+    var ok = sameSet(sel, q.a);
+    session.answers[q.id] = { sel: sel.slice().sort(function (a, b) { return a - b; }), ok: ok };
+    recordAnswer(q, ok, sel);
+  }
+  function gradeBlank(vals) {
+    var c = cur();
+    if (!c) return;
+    var q = c.q;
+    if (session.answers[q.id]) return;
+    var ans = q.ans || [];
+    var ok = vals.length === ans.length && vals.every(function (v, i) { return blankMatch(v, ans[i]); });
+    session.answers[q.id] = { sel: vals.slice(), ok: ok };
+    recordAnswer(q, ok, vals);
   }
 
   function nextQ() {
@@ -554,7 +616,7 @@
 
     var list = bad.map(function (x) {
       var q = x.q;
-      var yours = (x.a.sel || []).map(function (i) { return q.o[i]; }).join('；') || '未作答';
+      var yours = chosenText(q, x.a.sel);
       return '<details class="rq"><summary>' + esc(q.q) + '</summary><div class="body">' +
         '<div>正确答案：<b>' + esc(staticAns(q)) + '</b></div>' +
         '<div>你的答案：' + esc(yours) + '</div>' +
@@ -582,7 +644,7 @@
     var items = scopedWrongIds().map(function (id) { return MAP.get(id); }).filter(Boolean);
     var cards = items.map(function (q) {
       var st = stats[q.id] || {};
-      var yours = st.last ? st.last.map(function (i) { return q.o[i]; }).join('；') : '暂无';
+      var yours = st.last ? chosenText(q, st.last) : '暂无';
       return '<article class="wq">' +
         '<div class="wq-top"><span class="tag">' + esc(chapterName(q.ch)) + '</span><span class="tag ghost">' + TYPE[q.t] + '</span>' +
         '<span class="muted" style="margin-left:auto;font-size:11px">错 ' + (st.w || 0) + ' 次 / 对 ' + (st.r || 0) + ' 次</span></div>' +
@@ -635,8 +697,9 @@
     return '<section class="view">' +
       '<div class="card" style="padding:14px;margin-top:12px">' +
         '<p style="font-size:13px;line-height:1.7">把题目按下面格式贴进来，会导入到当前科目「' + esc(cs.name) + '」：<br>' +
-        '<code>ch</code> 章节（' + esc(chLabels) + '）　<code>t</code> 题型 s 单选 / m 多选 / j 判断<br>' +
-        '<code>q</code> 题干　<code>o</code> 选项　<code>a</code> 正确答案下标（从 0 开始）　<code>e</code> 解析</p>' +
+        '<code>ch</code> 章节（' + esc(chLabels) + '）　<code>t</code> 题型 s 单选 / m 多选 / j 判断 / b 填空<br>' +
+        '<code>q</code> 题干　<code>o</code> 选项　<code>a</code> 正确答案下标（从 0 开始）　<code>e</code> 解析<br>' +
+        '填空题用法：<code>{"ch":"db3","t":"b","q":"题干","blanks":2,"ans":["答案1","答案2"],"e":"解析"}</code></p>' +
       '</div>' +
       '<pre>[{"ch":"' + chs[0].id + '","t":"s","q":"示例题干（　）","o":["选项一","选项二","选项三","选项四"],"a":[0],"e":"示例解析。"}]</pre>' +
       '<textarea id="impBox" placeholder="在这里粘贴 JSON 数组…"></textarea>' +
@@ -660,17 +723,27 @@
       var d = data[i] || {};
       var n = i + 1;
       if (!d.q || typeof d.q !== 'string') return { err: '第 ' + n + ' 题缺少题干 q' };
+      var ch0 = d.ch || chs[0];
+      if (chs.indexOf(ch0) < 0) return { err: '第 ' + n + ' 题章节 ch 不属于当前科目（可用：' + chs.join(' / ') + '）' };
+      if (d.t === 'b' || Array.isArray(d.ans)) {
+        var ansArr = Array.isArray(d.ans) ? d.ans.map(String) : (Array.isArray(d.a) && d.a.every(function (x) { return typeof x === 'string'; }) ? d.a.map(String) : []);
+        if (!ansArr.length) return { err: '第 ' + n + ' 题是填空题，缺少 ans 答案数组' };
+        out.push({
+          id: 'custom-' + Date.now().toString(36) + '-' + i + '-' + Math.random().toString(36).slice(2, 6),
+          ch: ch0, t: 'b', q: d.q, tpl: d.tpl || '', blanks: d.blanks || ansArr.length,
+          ans: ansArr, o: [], a: [], e: d.e || '', kp: d.kp || '自建题目', custom: true
+        });
+        continue;
+      }
       if (!Array.isArray(d.o) || d.o.length < 2) return { err: '第 ' + n + ' 题选项 o 至少 2 项' };
       if (!Array.isArray(d.a) || !d.a.length) return { err: '第 ' + n + ' 题缺少答案 a' };
       if (d.a.some(function (x) { return !Number.isInteger(x) || x < 0 || x >= d.o.length; })) return { err: '第 ' + n + ' 题答案下标越界' };
       var t = ['s', 'm', 'j'].indexOf(d.t) >= 0 ? d.t : (d.a.length > 1 ? 'm' : 's');
       if (t === 's' && d.a.length !== 1) return { err: '第 ' + n + ' 题是单选，答案应只有 1 个' };
       if (t === 'j' && d.o.length !== 2) return { err: '第 ' + n + ' 题是判断题，选项应只有两个' };
-      var ch = d.ch || chs[0];
-      if (chs.indexOf(ch) < 0) return { err: '第 ' + n + ' 题章节 ch 不属于当前科目（可用：' + chs.join(' / ') + '）' };
       out.push({
         id: 'custom-' + Date.now().toString(36) + '-' + i + '-' + Math.random().toString(36).slice(2, 6),
-        ch: ch, t: t, q: d.q, o: d.o.map(String), a: d.a.slice().sort(function (x, y) { return x - y; }),
+        ch: ch0, t: t, q: d.q, o: d.o.map(String), a: d.a.slice().sort(function (x, y) { return x - y; }),
         e: d.e || '', kp: d.kp || '自建题目', custom: true
       });
     }
@@ -735,7 +808,15 @@
     if (act === 'opt') { choose(parseInt(el.getAttribute('data-i'), 10)); return; }
     if (act === 'submit') {
       var c = cur();
-      var picks = c ? (session.picks[c.q.id] || []) : [];
+      if (!c) return;
+      if (c.q.t === 'b') {
+        var inputs = $$('#main .blank-input');
+        var vals = inputs.map(function (inp) { return inp.value.trim(); });
+        if (!vals.length || vals.some(function (v) { return !v; })) { toast('请填完所有空'); return; }
+        gradeBlank(vals);
+        return;
+      }
+      var picks = session.picks[c.q.id] || [];
       if (!picks.length) { toast('先选择答案'); return; }
       grade(picks);
       return;
@@ -810,6 +891,7 @@
       var mine = custom.filter(function (q) { return subjectOf(q) === activeSubject; });
       if (!mine.length) { toast('当前科目还没有导入过题目'); return; }
       b2.value = JSON.stringify(mine.map(function (q) {
+        if (q.t === 'b') return { ch: q.ch, t: 'b', q: q.q, tpl: q.tpl || '', blanks: q.blanks, ans: q.ans, e: q.e, kp: q.kp };
         return { ch: q.ch, t: q.t, q: q.q, o: q.o, a: q.a, e: q.e, kp: q.kp };
       }), null, 1);
       b2.focus();
@@ -865,6 +947,11 @@
       if (!c) return;
       if (session.answers[c.q.id]) nextQ();
       else if (c.q.t === 'm' && (session.picks[c.q.id] || []).length) grade(session.picks[c.q.id]);
+      else if (c.q.t === 'b') {
+        var inputs = $$('#main .blank-input');
+        var vals = inputs.map(function (inp) { return inp.value.trim(); });
+        if (vals.length && !vals.some(function (v) { return !v; })) gradeBlank(vals);
+      }
     }
   });
 

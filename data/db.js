@@ -1,4 +1,4 @@
-/* 数据库原理及应用 第一至八章 题库（智慧树） */
+/* 数据库原理及应用 第一至八章 题库（智慧树），含 21 道填空题 */
 window.QB_DB = [
  {
   "id": "db001",
@@ -4523,5 +4523,337 @@ window.QB_DB = [
   ],
   "e": "介质故障是指由于硬件设备（如磁盘）损坏而导致的数据丢失或损坏。这类故障需要通过备份和日志来恢复数据。",
   "src": "智慧树 数据库原理及应用_26秋季学期（周四） 知识点练习"
+ },
+ {
+  "id": "db264",
+  "ch": "db2",
+  "t": "b",
+  "q": "假设有关系 R(A,B,C) 和 S(C,E)，求 R1 = Π_C(σ_{A>2}(R))，R1 的列名是____，元组个数为____。",
+  "blanks": 2,
+  "ans": [
+   "C",
+   "2"
+  ],
+  "o": [],
+  "a": [],
+  "e": "先做选择 σ_{A>2}(R)：保留 A 值大于 2 的元组，(6,1,3) 和 (4,3,7) 符合，(2,1,3) 的 A=2 不满足；再做投影 Π_C 只保留 C 列，得到 C 值 {3,7}，共 2 个元组，列名为 C。",
+  "src": "智慧树 数据库原理及应用_26秋季学期（周四） 课堂测试"
+ },
+ {
+  "id": "db265",
+  "ch": "db3",
+  "t": "b",
+  "q": "查询各门课程的课程名、选课人数及平均成绩（包括没人选的课程）。",
+  "tpl": "SELECT Cname, COUNT(SC.Sno) AS 人数, AVG(Grade) AS 平均成绩 FROM Course ______ SC ON Course.Cno = SC.Cno GROUP BY Course.Cno, ______;",
+  "blanks": 2,
+  "ans": [
+   "LEFT JOIN",
+   "Course.Cname"
+  ],
+  "o": [],
+  "a": [],
+  "e": "要“包括没人选的课程”，需从 Course 出发做左外连接 LEFT JOIN SC；分组时同时按 Course.Cno、Course.Cname 分组，保证 SELECT 中的非聚合列合法。",
+  "src": "智慧树 数据库原理及应用_26秋季学期（周四） 章节作业"
+ },
+ {
+  "id": "db266",
+  "ch": "db3",
+  "t": "b",
+  "q": "查询没有先修课的课程号与课程名。",
+  "tpl": "SELECT Cno, Cname FROM Course WHERE ______;",
+  "blanks": 1,
+  "ans": [
+   "Cpno IS NULL"
+  ],
+  "o": [],
+  "a": [],
+  "e": "先修课号 Cpno 为空表示该课程没有先修课，判空要用 IS NULL 而不是 = NULL。",
+  "src": "智慧树 数据库原理及应用_26秋季学期（周四） 章节作业"
+ },
+ {
+  "id": "db267",
+  "ch": "db3",
+  "t": "b",
+  "q": "查询没有选修任何课程的学生姓名和所在系。",
+  "tpl": "SELECT Sname, Sdept FROM Student WHERE Sno ___(SELECT Sno FROM ___);",
+  "blanks": 2,
+  "ans": [
+   "NOT IN",
+   "SC"
+  ],
+  "o": [],
+  "a": [],
+  "e": "“没有选修任何课程”即学号不在 SC 的学号集合中，用 NOT IN，子查询表是 SC。",
+  "src": "智慧树 数据库原理及应用_26秋季学期（周四） 章节作业"
+ },
+ {
+  "id": "db268",
+  "ch": "db3",
+  "t": "b",
+  "q": "查询每个系的学生人数。",
+  "tpl": "SELECT Sdept, COUNT(*) AS 人数 FROM Student ______;",
+  "blanks": 1,
+  "ans": [
+   "GROUP BY Sdept"
+  ],
+  "o": [],
+  "a": [],
+  "e": "按系分组统计人数用 GROUP BY Sdept，SELECT 列表中的聚合函数按组计算。",
+  "src": "智慧树 数据库原理及应用_26秋季学期（周四） 章节作业"
+ },
+ {
+  "id": "db269",
+  "ch": "db3",
+  "t": "b",
+  "q": "查询每个学生的学号、姓名、选修的课程名和成绩。",
+  "tpl": "SELECT Student.Sno, Sname, Cname, Grade FROM Student JOIN SC ON ______ JOIN ______ ON ______;",
+  "blanks": 3,
+  "ans": [
+   "Student.Sno = SC.Sno",
+   "Course",
+   "SC.Cno = Course.Cno"
+  ],
+  "o": [],
+  "a": [],
+  "e": "Student 与 SC 通过学号相等连接（Student.Sno = SC.Sno）；再与 Course 通过课程号相等连接，中间关系是 Course。",
+  "src": "智慧树 数据库原理及应用_26秋季学期（周四） 章节作业"
+ },
+ {
+  "id": "db270",
+  "ch": "db3",
+  "t": "b",
+  "q": "查询每门课程的选课人数，并按人数降序排列。",
+  "tpl": "SELECT Cno, COUNT(*) AS 选课人数 FROM SC ______ ______;",
+  "blanks": 2,
+  "ans": [
+   "GROUP BY Cno",
+   "ORDER BY COUNT(*) DESC"
+  ],
+  "o": [],
+  "a": [],
+  "e": "按课程分组用 GROUP BY Cno；按人数降序用 ORDER BY COUNT(*) DESC。",
+  "src": "智慧树 数据库原理及应用_26秋季学期（周四） 章节作业"
+ },
+ {
+  "id": "db271",
+  "ch": "db3",
+  "t": "b",
+  "q": "查询每门课程中成绩最高的学生的学号和成绩。",
+  "tpl": "SELECT Sno, Cno, Grade FROM SC A WHERE Grade = (SELECT ______ FROM SC B WHERE ______);",
+  "blanks": 2,
+  "ans": [
+   "MAX(Grade)",
+   "A.Cno = B.Cno"
+  ],
+  "o": [],
+  "a": [],
+  "e": "要“每门课程中成绩最高”，子查询按课程号分组求最高分 MAX(Grade)；外层用 Grade = 子查询结果匹配，因此第(2)空应写关联条件 A.Cno = B.Cno，两个空不能写反。",
+  "src": "智慧树 数据库原理及应用_26秋季学期（周四） 课堂测试"
+ },
+ {
+  "id": "db272",
+  "ch": "db3",
+  "t": "b",
+  "q": "查询名字中第二个字为\"小\"的学生的姓名。",
+  "tpl": "SELECT Sname FROM Student WHERE ______;",
+  "blanks": 1,
+  "ans": [
+   "Sname LIKE '_小%'"
+  ],
+  "o": [],
+  "a": [],
+  "e": "LIKE 通配符：% 匹配任意多个字符，_ 匹配恰好一个字符；“第二个字为小”即第一个字任意（_）、第二个字为小、后面任意（%）。",
+  "src": "智慧树 数据库原理及应用_26秋季学期（周四） 章节作业"
+ },
+ {
+  "id": "db273",
+  "ch": "db3",
+  "t": "b",
+  "q": "查询年龄大于20岁的学生的选课信息（姓名、课程名、成绩）。",
+  "tpl": "SELECT Sname, Cname, Grade FROM Student JOIN SC ON ______ JOIN Course ON ______ WHERE Sage > 20;",
+  "blanks": 2,
+  "ans": [
+   "Student.Sno = SC.Sno",
+   "SC.Cno = Course.Cno"
+  ],
+  "o": [],
+  "a": [],
+  "e": "Student 与 SC 按学号连接，SC 与 Course 按课程号连接，连接条件写在 ON 后面。",
+  "src": "智慧树 数据库原理及应用_26秋季学期（周四） 章节作业"
+ },
+ {
+  "id": "db274",
+  "ch": "db3",
+  "t": "b",
+  "q": "查询年龄在18到22岁之间（含）的学生的姓名和年龄。",
+  "tpl": "SELECT Sname, Sage FROM Student WHERE ______;",
+  "blanks": 1,
+  "ans": [
+   "Sage BETWEEN 18 AND 22"
+  ],
+  "o": [],
+  "a": [],
+  "e": "范围查询用 BETWEEN … AND …，SQL 中 BETWEEN 含端点，因此 18 到 22 之间（含）可直接写 BETWEEN 18 AND 22。",
+  "src": "智慧树 数据库原理及应用_26秋季学期（周四） 章节作业"
+ },
+ {
+  "id": "db275",
+  "ch": "db3",
+  "t": "b",
+  "q": "查询年龄在20岁以下(不包括20)的学生的姓名和年龄。",
+  "tpl": "SELECT Sname, ______ FROM Student WHERE ______;",
+  "blanks": 2,
+  "ans": [
+   "Sage",
+   "Sage < 20"
+  ],
+  "o": [],
+  "a": [],
+  "e": "“20岁以下（不包括20）”对应严格小于：Sage < 20，“姓名和年龄”要选出 Sname 和 Sage 两列。",
+  "src": "智慧树 数据库原理及应用_26秋季学期（周四） 章节作业"
+ },
+ {
+  "id": "db276",
+  "ch": "db3",
+  "t": "b",
+  "q": "查询平均成绩大于85分的学生的学号和平均成绩。",
+  "tpl": "SELECT Sno, AVG(Grade) AS 平均成绩 FROM SC ______ ______;",
+  "blanks": 2,
+  "ans": [
+   "GROUP BY Sno",
+   "HAVING AVG(Grade) > 85"
+  ],
+  "o": [],
+  "a": [],
+  "e": "按学号分组统计平均成绩用 GROUP BY Sno；分组后的组条件要用 HAVING，不能用 WHERE。",
+  "src": "智慧树 数据库原理及应用_26秋季学期（周四） 章节作业"
+ },
+ {
+  "id": "db277",
+  "ch": "db3",
+  "t": "b",
+  "q": "查询所有学生的姓名和年龄",
+  "tpl": "select ______, ______ from Student;",
+  "blanks": 2,
+  "ans": [
+   "Sname",
+   "Sage"
+  ],
+  "o": [],
+  "a": [],
+  "e": "题目要“姓名和年龄”，按列顺序从 Student 表中取 Sname、Sage。",
+  "src": "智慧树 数据库原理及应用_26秋季学期（周四） 章节作业"
+ },
+ {
+  "id": "db278",
+  "ch": "db3",
+  "t": "b",
+  "q": "查询姓\"张\"的学生的姓名、学号和所在系。",
+  "tpl": "SELECT Sname, Sno, Sdept FROM Student WHERE ______;",
+  "blanks": 1,
+  "ans": [
+   "Sname LIKE '张%'"
+  ],
+  "o": [],
+  "a": [],
+  "e": "“姓张”即姓名以“张”开头，用 LIKE '张%'; 注意字符串用半角单引号（或双引号），不要用全角引号。",
+  "src": "智慧树 数据库原理及应用_26秋季学期（周四） 章节作业"
+ },
+ {
+  "id": "db279",
+  "ch": "db3",
+  "t": "b",
+  "q": "查询选修课程的总人次（SC表中的记录数）以及最高分、最低分和平均分。",
+  "tpl": "SELECT COUNT(*) AS 总人次, ______ AS 最高分, ______ AS 最低分, ______ AS 平均分 FROM SC;",
+  "blanks": 3,
+  "ans": [
+   "MAX(Grade)",
+   "MIN(Grade)",
+   "AVG(Grade)"
+  ],
+  "o": [],
+  "a": [],
+  "e": "聚合函数：最高分用 MAX(Grade)，最低分用 MIN(Grade)，平均分用 AVG(Grade)，配合 AS 起别名。",
+  "src": "智慧树 数据库原理及应用_26秋季学期（周四） 章节作业"
+ },
+ {
+  "id": "db280",
+  "ch": "db3",
+  "t": "b",
+  "q": "查询选修了\"数据库\"课程且成绩高于该课程平均分的学生姓名和成绩。",
+  "tpl": "SELECT Sname, Grade FROM Student JOIN SC ON Student.Sno = SC.Sno JOIN Course ON SC.Cno = Course.Cno WHERE ______ AND Grade > (SELECT ______ FROM SC JOIN Course ON SC.Cno = Course.Cno WHERE Cname = '数据库');",
+  "blanks": 2,
+  "ans": [
+   "Cname = '数据库'",
+   "AVG(Grade)"
+  ],
+  "o": [],
+  "a": [],
+  "e": "题目要“学生姓名和成绩”，筛选条件是课程名等于“数据库”且成绩高于该课程平均分。第(1)空应是 Cname = '数据库'（不是 Sname），第(2)空是 AVG(Grade)。",
+  "src": "智慧树 数据库原理及应用_26秋季学期（周四） 课堂测试"
+ },
+ {
+  "id": "db281",
+  "ch": "db3",
+  "t": "b",
+  "q": "查询选修了\"C01\"课程的学生姓名。",
+  "tpl": "SELECT Sname FROM Student WHERE Sno ___(SELECT Sno FROM SC WHERE ______);",
+  "blanks": 2,
+  "ans": [
+   "IN",
+   "Cno = 'C01'"
+  ],
+  "o": [],
+  "a": [],
+  "e": "子查询返回多个学号，因此用 IN 判断；子查询条件为修读课程号等于 'C01'。",
+  "src": "智慧树 数据库原理及应用_26秋季学期（周四） 章节作业"
+ },
+ {
+  "id": "db282",
+  "ch": "db3",
+  "t": "b",
+  "q": "查询选修了课程号为\"C01\"的学生的学号和成绩，并按成绩降序排列。",
+  "tpl": "SELECT Sno, Grade FROM SC WHERE ______ ORDER BY ______;",
+  "blanks": 2,
+  "ans": [
+   "Cno = 'C01'",
+   "Grade DESC"
+  ],
+  "o": [],
+  "a": [],
+  "e": "SC 表中只有 Sno、Cno、Grade，课程号列是 Cno；排序需写出排序列和方向 Grade DESC。",
+  "src": "智慧树 数据库原理及应用_26秋季学期（周四） 章节作业"
+ },
+ {
+  "id": "db283",
+  "ch": "db3",
+  "t": "b",
+  "q": "查询学分大于3的课程名和学分。",
+  "tpl": "SELECT Cname, Ccredit FROM ______ WHERE ______;",
+  "blanks": 2,
+  "ans": [
+   "Course",
+   "Ccredit>3"
+  ],
+  "o": [],
+  "a": [],
+  "e": "FROM 后写表名 Course；条件为学分大于 3，即 Ccredit > 3。",
+  "src": "智慧树 数据库原理及应用_26秋季学期（周四） 章节作业"
+ },
+ {
+  "id": "db284",
+  "ch": "db3",
+  "t": "b",
+  "q": "查询至少选修了学生\"S01\"所选修的全部课程的学生学号。",
+  "tpl": "SELECT DISTINCT Sno FROM SC X WHERE NOT EXISTS (SELECT * FROM SC Y WHERE ______ AND ______ (SELECT * FROM SC Z WHERE Z.Sno = X.Sno AND Z.Cno = Y.Cno));",
+  "blanks": 2,
+  "ans": [
+   "Y.Sno = 'S01'",
+   "NOT EXISTS"
+  ],
+  "o": [],
+  "a": [],
+  "e": "语义为：不存在一门 S01 选修而该学生未选修的课程。外层写 NOT EXISTS，内层条件先限定为 S01 的选课（Y.Sno = 'S01'），再否定存在。",
+  "src": "智慧树 数据库原理及应用_26秋季学期（周四） 章节作业"
  }
 ];
