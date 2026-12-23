@@ -1,5 +1,5 @@
 /* 刷题 · 离线缓存：服务开着时走网络拿最新，服务停了用缓存打开 */
-const CACHE = 'mayuan-v8';
+const CACHE = 'mayuan-v9';
 const ASSETS = [
   './', './index.html', './styles.css', './app.js',
   './data/zuoye.js', './data/mayuan47.js', './data/db.js',
