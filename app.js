@@ -90,6 +90,7 @@
   var stats = load('stats', {});
   var wrong = load('wrong', []);
   var fav = load('fav', []);
+  var savedSessions = load('sessions', {});
   var settings = Object.assign({ autoNext: false, shuffle: true, theme: '' }, load('settings', {}));
   save('settings', settings);
 
@@ -108,6 +109,40 @@
     fav = fav.filter(function (id) { return MAP.has(id); });
   }
   refresh();
+
+  function sessionKey(ch, subject) { return (subject || activeSubject) + ':' + ch; }
+  function persistSession() {
+    if (!session) return;
+    savedSessions[sessionKey(session.ch, session.subject)] = session;
+    save('sessions', savedSessions);
+  }
+  function removeSavedSession(ch, subject) {
+    delete savedSessions[sessionKey(ch, subject)];
+    save('sessions', savedSessions);
+  }
+  function resumableSession(ch, subject) {
+    var s = savedSessions[sessionKey(ch, subject)];
+    if (!s || !Array.isArray(s.list) || !s.list.length) return null;
+    if (s.subject !== activeSubject) return null;
+    var list = s.list.filter(function (e) { return MAP.has(e.qid); });
+    if (!list.length) return null;
+    s.list = list;
+    if (typeof s.idx !== 'number' || s.idx < 0) s.idx = 0;
+    if (s.idx >= list.length) s.idx = list.length - 1;
+    s.answers = s.answers || {};
+    s.picks = s.picks || {};
+    s.blanks = s.blanks || {};
+    s.start = s.start || Date.now();
+    return s;
+  }
+  function savedProgressNote(ch) {
+    var s = savedSessions[sessionKey(ch, activeSubject)];
+    if (!s || !s.list || !s.list.length) return '';
+    var answered = Object.keys(s.answers || {}).length;
+    if (!s.idx && !answered) return '';
+    var cur = Math.min((s.idx || 0) + 1, s.list.length);
+    return '继续第 ' + cur + ' 题';
+  }
 
   var main = $('#main');
   var bar = $('#bar');
@@ -296,10 +331,11 @@
     var a = accOf(list);
     var d = doneOf(list);
     var sub = c.sub || typeSummary(list);
+    var note = savedProgressNote(c.id);
     return '<button class="chap" data-act="start" data-ch="' + c.id + '">' +
       '<span class="chap-h"><span class="chap-name">' + esc(c.name) + '</span>' +
       '<span class="chap-n">' + list.length + ' 题</span></span>' +
-      '<span class="chap-sub">' + esc(sub) + '</span>' +
+      '<span class="chap-sub">' + esc(sub) + (note ? ' · <b class="resume-note">' + esc(note) + '</b>' : '') + '</span>' +
       '<span class="chap-bar"><i style="width:' + a.pct + '%"></i></span>' +
       '<span class="chap-f"><span>正确率 <b>' + a.pct + '%</b></span><span>已做 ' + d + ' / ' + list.length + '</span></span>' +
       '</button>';
@@ -374,6 +410,15 @@
     return arr;
   }
   function start(ch) {
+    var resumed = resumableSession(ch);
+    if (resumed) {
+      session = resumed;
+      ui.stem = false;
+      persistSession();
+      go('quiz');
+      toast('已恢复上次进度');
+      return;
+    }
     var list;
     if (ch === 'wrong') list = scopedWrongIds().map(function (id) { return MAP.get(id); }).filter(Boolean);
     else if (ch === 'fav') list = scopedFavIds().map(function (id) { return MAP.get(id); }).filter(Boolean);
@@ -384,9 +429,10 @@
     if (ch === 'all') list = shuffle(list);
     ui.stem = false;
     session = {
-      ch: ch, subject: activeSubject, idx: 0, answers: {}, picks: {}, start: Date.now(),
+      ch: ch, subject: activeSubject, idx: 0, answers: {}, picks: {}, blanks: {}, start: Date.now(),
       list: list.map(function (q) { return { qid: q.id, order: orderFor(q) }; })
     };
+    persistSession();
     go('quiz');
   }
   function cur() {
@@ -434,10 +480,11 @@
     if (isBlank) {
       var nbl = q.blanks || (q.ans || []).length || 1;
       var rows = [];
+      var typed = (session.blanks && session.blanks[q.id]) || [];
       for (var bi = 0; bi < nbl; bi++) {
         if (!locked) {
           rows.push('<label class="blank-row"><span class="blank-no">第 ' + (bi + 1) + ' 空</span>' +
-            '<input class="blank-input" data-i="' + bi + '" type="text" placeholder="输入第 ' + (bi + 1) + ' 空答案" autocomplete="off" autocapitalize="off" spellcheck="false"></label>');
+            '<input class="blank-input" data-i="' + bi + '" type="text" value="' + esc(typed[bi] || '') + '" placeholder="输入第 ' + (bi + 1) + ' 空答案" autocomplete="off" autocapitalize="off" spellcheck="false"></label>');
         } else {
           var uval = (ans.sel || [])[bi] || '';
           var good = blankMatch(uval, (q.ans || [])[bi]);
@@ -512,6 +559,7 @@
       var k = arr.indexOf(orig);
       if (k >= 0) arr.splice(k, 1); else arr.push(orig);
       session.picks[q.id] = arr;
+      persistSession();
       render(true);
     } else {
       grade([orig]);
@@ -536,6 +584,7 @@
     if (ok && wi >= 0) wrong.splice(wi, 1);
     save('stats', stats);
     save('wrong', wrong);
+    persistSession();
     render();
 
     if (ok && settings.autoNext) {
@@ -570,6 +619,7 @@
     if (session.idx >= session.list.length - 1) { finish(); return; }
     session.idx++;
     ui.stem = false;
+    persistSession();
     render();
     window.scrollTo(0, 0);
   }
@@ -577,6 +627,7 @@
     if (!session || session.idx === 0) return;
     session.idx--;
     ui.stem = false;
+    persistSession();
     render();
     window.scrollTo(0, 0);
   }
@@ -585,6 +636,7 @@
     if (session.idx >= session.list.length - 1) { finish(); return; }
     session.idx++;
     ui.stem = false;
+    persistSession();
     render();
     window.scrollTo(0, 0);
   }
@@ -602,6 +654,7 @@
       ch: session.ch,
       subject: session.subject
     };
+    removeSavedSession(session.ch, session.subject);
     session = null;
     go('result');
   }
@@ -869,6 +922,7 @@
       if (!confirm('清空「' + curSubject().name + '」错题本？')) return;
       wrong = wrong.filter(function (id) { return wids.indexOf(id) < 0; });
       save('wrong', wrong);
+      removeSavedSession('wrong');
       render();
       toast('错题本已清空');
       return;
@@ -928,12 +982,23 @@
     }
     if (act === 'reset') {
       if (!confirm('清除全部科目的答题记录、错题本和收藏？导入的题目会保留。')) return;
-      stats = {}; wrong = []; fav = []; session = null; last = null;
-      save('stats', stats); save('wrong', wrong); save('fav', fav);
+      stats = {}; wrong = []; fav = []; session = null; last = null; savedSessions = {};
+      save('stats', stats); save('wrong', wrong); save('fav', fav); save('sessions', savedSessions);
       go('home');
       toast('已清除记录');
       return;
     }
+  });
+
+  document.addEventListener('input', function (ev) {
+    if (ui.view !== 'quiz') return;
+    var t = ev.target;
+    if (!t || !t.classList || !t.classList.contains('blank-input')) return;
+    var c = cur();
+    if (!c || c.q.t !== 'b') return;
+    var inputs = $$('#main .blank-input');
+    session.blanks[c.q.id] = inputs.map(function (inp) { return inp.value; });
+    persistSession();
   });
 
   document.addEventListener('keydown', function (ev) {
